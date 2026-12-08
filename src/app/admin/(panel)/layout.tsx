@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { obtenerAdmin } from '@/lib/auth';
 import { BotonSalir } from './BotonSalir';
+import { Silueta, SIMBOLO_HP } from '@/components/Decoracion';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       <header className="no-imprimir sticky top-0 z-30 border-b border-esm-900/40 bg-esm-950 text-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link href="/admin" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-oro-claro to-oro text-sm font-black text-esm-950">HP</span>
+            <Silueta src={SIMBOLO_HP} color="#ffffff" etiqueta="Hoteles de Petén" className="h-8 w-8" />
             <span className="font-display text-lg font-semibold tracking-wide">Convivio</span>
           </Link>
           <nav className="ml-4 hidden items-center gap-1 text-sm sm:flex">

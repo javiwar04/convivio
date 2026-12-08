@@ -19,9 +19,10 @@ export default async function Reporte({ params, searchParams }: { params: Promis
   return (
     <main className="mx-auto max-w-4xl bg-white px-8 py-10 text-[13px] text-neutral-900 print:max-w-none print:px-0 print:py-0">
       <BotonImprimir />
-      <header className="flex items-end justify-between border-b-2 border-esm-800 pb-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.25em] text-oro-oscuro">Hoteles de Petén · Reporte de resultados</p>
+      <header className="flex items-end justify-between gap-6 border-b-2 border-esm-800 pb-4">
+        <img src="/marca/hoteles-de-peten.png" alt="Hoteles de Petén" className="h-20 w-auto shrink-0" />
+        <div className="mr-auto">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-oro-oscuro">Reporte de resultados</p>
           <h1 className="font-display mt-1 text-3xl font-bold text-esm-900">{d.evento.nombre}</h1>
           <p className="text-neutral-600">
             {[d.evento.fecha, d.evento.ubicacion, ETIQUETA_ESTADO_EVENTO[d.evento.estado]].filter(Boolean).join(' · ')}
@@ -144,8 +145,8 @@ async function CartelQr({ id }: { id: number }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col items-center justify-center bg-white px-8 py-10 text-center">
       <BotonImprimir />
-      <p className="text-sm font-bold uppercase tracking-[0.3em] text-oro-oscuro">Hoteles de Petén</p>
-      <h1 className="font-display mt-3 text-4xl font-bold text-esm-900">{ev.nombre}</h1>
+      <img src="/marca/hoteles-de-peten.png" alt="Hoteles de Petén" className="h-36 w-auto" />
+      <h1 className="font-display mt-6 text-4xl font-bold text-esm-900">{ev.nombre}</h1>
       <p className="mt-6 text-2xl font-semibold text-neutral-800">Escanea y participa en la rifa</p>
       <div className="mt-6 w-[420px] max-w-full rounded-3xl border-4 border-oro p-4" dangerouslySetInnerHTML={{ __html: svg }} />
       <p className="mt-4 break-all text-sm text-neutral-500">{url}</p>

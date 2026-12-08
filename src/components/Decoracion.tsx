@@ -172,15 +172,42 @@ export function CajaRegalo({
   );
 }
 
-/** Logo del evento (imagen personalizada) o marca tipográfica "Hoteles de Petén". */
-export function Marca({ logo, claro = true, tamaño = 'md' }: { logo?: string | null; claro?: boolean; tamaño?: 'sm' | 'md' | 'lg' | 'xl' }) {
-  const h = { sm: 'h-9', md: 'h-12', lg: 'h-20', xl: 'h-28' }[tamaño];
-  if (logo) return <img src={logo} alt="Logo" className={`${h} w-auto object-contain drop-shadow`} />;
-  const t = { sm: 'text-base', md: 'text-xl', lg: 'text-3xl', xl: 'text-5xl' }[tamaño];
+/** Logo oficial (PNG azul #222462 con fondo transparente). */
+export const LOGO_HP = '/marca/hoteles-de-peten.png';
+export const SIMBOLO_HP = '/marca/simbolo-hp.png';
+export const AZUL_HP = '#222462';
+
+/**
+ * Imagen recoloreada con una máscara: el logo azul se pinta del color que se pida
+ * (blanco sobre los fondos oscuros). No sirve para imprimir: ahí use <img src={LOGO_HP}>.
+ */
+export function Silueta({ src, color, className = '', etiqueta }: { src: string; color: string; className?: string; etiqueta?: string }) {
+  const mascara = `url(${src}) center / contain no-repeat`;
   return (
-    <div className={`text-center leading-none ${claro ? 'text-white' : 'text-esm-900'}`}>
-      <div className={`font-display font-semibold tracking-wide ${t}`}>Hoteles de Petén</div>
-      <div className="mx-auto mt-1.5 h-px w-2/3 bg-gradient-to-r from-transparent via-oro to-transparent" />
-    </div>
+    <span
+      role={etiqueta ? 'img' : undefined}
+      aria-label={etiqueta}
+      aria-hidden={etiqueta ? undefined : true}
+      className={`block ${className}`}
+      style={{ backgroundColor: color, mask: mascara, WebkitMask: mascara }}
+    />
+  );
+}
+
+/** Logo del evento (imagen personalizada) o, si no hay, el logo de Hoteles de Petén. */
+export function Marca({ logo, claro = true, tamaño = 'md', izquierda = false }: { logo?: string | null; claro?: boolean; tamaño?: 'sm' | 'md' | 'lg' | 'xl'; izquierda?: boolean }) {
+  if (logo) {
+    const h = { sm: 'h-9', md: 'h-12', lg: 'h-20', xl: 'h-32' }[tamaño];
+    return <img src={logo} alt="Logo" className={`${h} w-auto object-contain drop-shadow`} />;
+  }
+  // El logo oficial es vertical (573 × 744): necesita más alto que un logo horizontal.
+  const h = { sm: 'h-12', md: 'h-24', lg: 'h-32', xl: 'h-52' }[tamaño];
+  return (
+    <Silueta
+      src={LOGO_HP}
+      color={claro ? '#ffffff' : AZUL_HP}
+      etiqueta="Hoteles de Petén"
+      className={`${h} ${izquierda ? '' : 'mx-auto'} aspect-[573/744]`}
+    />
   );
 }

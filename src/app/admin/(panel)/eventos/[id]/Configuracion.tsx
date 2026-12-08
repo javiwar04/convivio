@@ -151,7 +151,7 @@ export default function Configuracion({ d, recargar }: { d: DatosEvento; recarga
             <ArchivoImagen etiqueta="Logo" id={media.logo} subiendo={subiendo === 'logo'} onArchivo={(f) => cargarArchivo('logo', f)} onQuitar={() => setMedia({ ...media, logo: null })} />
             <ArchivoImagen etiqueta="Imagen de fondo (pantalla)" id={media.fondo} subiendo={subiendo === 'fondo'} onArchivo={(f) => cargarArchivo('fondo', f)} onQuitar={() => setMedia({ ...media, fondo: null })} />
           </div>
-          <p className="text-xs text-neutral-500">Sin logo se muestra «Hoteles de Petén» con letras elegantes. Use un PNG con fondo transparente.</p>
+          <p className="text-xs text-neutral-500">Sin logo propio se muestra el logo de Hoteles de Petén (en blanco sobre el fondo). Si sube otro, use un PNG con fondo transparente.</p>
         </section>
 
         <section className="tarjeta space-y-4 p-5">

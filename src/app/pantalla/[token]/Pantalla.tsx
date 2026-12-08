@@ -295,8 +295,8 @@ function Escenario({ d, fase, cuenta, nombreGiro, token }: { d: EstadoPantalla; 
           }}
         />
         <div className="relative anim-entrar">
-          <Marca logo={ev.logo} tamaño="lg" />
-          <h1 className="font-display texto-oro mt-10 text-[124px] font-extrabold leading-none tracking-tight drop-shadow-[0_6px_30px_rgba(212,175,55,0.35)]">
+          <Marca logo={ev.logo} tamaño="xl" />
+          <h1 className="font-display texto-oro mt-8 text-[124px] font-extrabold leading-none tracking-tight drop-shadow-[0_6px_30px_rgba(212,175,55,0.35)]">
             {t.tituloGanador}
           </h1>
           <div className="mx-auto mt-14 max-w-[1700px] rounded-[48px] border-2 border-oro/60 bg-white/[0.08] px-20 py-12 shadow-[0_0_140px_rgba(212,175,55,0.35)] backdrop-blur-md">
@@ -313,7 +313,7 @@ function Escenario({ d, fase, cuenta, nombreGiro, token }: { d: EstadoPantalla; 
   // ---- Pantallas de espera según el estado del evento ----
   const cabecera = (
     <div className="flex flex-col items-center text-center">
-      <Marca logo={ev.logo} tamaño="lg" />
+      <Marca logo={ev.logo} tamaño="xl" />
       <h1 className="font-display texto-oro mt-8 text-[96px] font-bold leading-[1.05]">{ev.nombre}</h1>
     </div>
   );
@@ -322,7 +322,7 @@ function Escenario({ d, fase, cuenta, nombreGiro, token }: { d: EstadoPantalla; 
     return (
       <div className="grid h-full grid-cols-[1fr_640px] items-center gap-20 px-28">
         <div className="anim-entrar">
-          <Marca logo={ev.logo} tamaño="lg" />
+          <Marca logo={ev.logo} tamaño="xl" izquierda />
           <h1 className="font-display texto-oro mt-10 text-[92px] font-bold leading-[1.02]">{ev.nombre}</h1>
           <p className="mt-8 text-[46px] font-semibold leading-tight text-white">
             Escanea el código con tu celular
