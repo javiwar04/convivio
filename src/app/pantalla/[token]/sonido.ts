@@ -39,37 +39,79 @@ export class Sonido {
 
   tic(progreso = 0) {
     if (!this.listo) return;
-    this.nota(700 + progreso * 500, 0, 0.06, 'triangle', 0.18);
+    this.nota(700 + progreso * 500, 0, 0.06, 'triangle', 0.14 + progreso * 0.12);
   }
 
+  /** Cuenta regresiva: cada número un poco más agudo (3 → 2 → 1). */
   cuenta(n: number) {
     if (!this.listo) return;
-    this.nota(n === 0 ? 880 : 520, 0, 0.35, 'sine', 0.35);
-    this.nota(n === 0 ? 1320 : 780, 0, 0.25, 'sine', 0.12);
+    const f = [0, 660, 587.33, 523.25][n] ?? 523.25;
+    this.nota(f, 0, 0.55, 'sine', 0.4);
+    this.nota(f * 1.5, 0, 0.35, 'sine', 0.12);
+    this.nota(f / 2, 0, 0.45, 'triangle', 0.2);
   }
 
-  /** Redoble de tambor (ruido filtrado con pulsos). */
-  redoble(segundos: number) {
-    if (!this.listo || !this.ctx || !this.maestro) return;
+  /**
+   * Redoble de tambor (ruido filtrado con golpes cada vez más seguidos) que va creciendo
+   * de volumen. `progresoInicial` (0–1) permite retomarlo a medias al recargar la página.
+   */
+  redoble(segundos: number, progresoInicial = 0) {
+    if (!this.listo || !this.ctx || !this.maestro || segundos <= 0.05) return;
     const ctx = this.ctx;
     const len = Math.floor(ctx.sampleRate * segundos);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = buf.getChannelData(0);
+    let fase = 0;
     for (let i = 0; i < len; i++) {
-      const t = i / ctx.sampleRate;
-      const pulso = 0.55 + 0.45 * Math.abs(Math.sin(t * Math.PI * (14 + t * 6)));
-      d[i] = (Math.random() * 2 - 1) * pulso * Math.min(1, t / 0.4 + 0.2);
+      const p = progresoInicial + (1 - progresoInicial) * (i / len);
+      fase += (9 + p * p * 22) / ctx.sampleRate; // de ~9 a ~31 golpes por segundo
+      const golpe = Math.pow(1 - (fase % 1), 3);
+      d[i] = (Math.random() * 2 - 1) * (0.3 + 0.7 * golpe) * Math.min(1, i / (ctx.sampleRate * 0.3));
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const f = ctx.createBiquadFilter();
     f.type = 'bandpass';
-    f.frequency.value = 220;
-    f.Q.value = 0.8;
+    f.frequency.value = 240;
+    f.Q.value = 0.7;
     const g = ctx.createGain();
-    g.gain.value = 0.55 * this.volumen;
+    const t0 = ctx.currentTime;
+    const desde = 0.18 + 0.62 * progresoInicial * progresoInicial;
+    g.gain.setValueAtTime(desde * this.volumen, t0);
+    g.gain.linearRampToValueAtTime(0.8 * this.volumen, t0 + segundos * 0.97);
+    g.gain.linearRampToValueAtTime(0.0001, t0 + segundos);
     src.connect(f).connect(g).connect(this.maestro);
     src.start();
+  }
+
+  /** Latido grave (dos golpes) para el silencio antes de revelar. */
+  latido() {
+    if (!this.listo) return;
+    this.nota(62, 0, 0.28, 'sine', 0.9);
+    this.nota(124, 0, 0.12, 'sine', 0.25);
+    this.nota(58, 0.2, 0.32, 'sine', 0.7);
+  }
+
+  /** Platillazo: ruido agudo con caída larga. */
+  platillo() {
+    if (!this.listo || !this.ctx || !this.maestro) return;
+    const ctx = this.ctx;
+    const dur = 2.6;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'highpass';
+    f.frequency.value = 3200;
+    const g = ctx.createGain();
+    g.gain.value = 0.5 * this.volumen;
+    src.connect(f).connect(g).connect(this.maestro);
+    src.start();
+    // golpe de bombo debajo del platillo
+    this.nota(70, 0, 0.5, 'sine', 0.9);
   }
 
   fanfarria() {

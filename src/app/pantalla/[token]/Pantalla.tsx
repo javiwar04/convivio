@@ -4,12 +4,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { api, useTiempoReal } from '@/components/cliente';
 import { CajaRegalo, FondoFestivo, Marca } from '@/components/Decoracion';
 import type { EstadoPantalla } from '@/lib/eventos';
+import { duracionSorteoMs, SORTEO_PASO_CUENTA, SORTEO_PAUSA_FINAL } from '@/lib/tema';
 import { Sonido } from './sonido';
 
-type Fase = 'espera' | 'cuenta' | 'girando' | 'ganador';
+type Fase = 'espera' | 'cuenta' | 'girando' | 'pausa' | 'ganador';
 const ANCHO = 1920;
 const ALTO = 1080;
-const PASO_CUENTA = 650; // ms por número de la cuenta regresiva
+const PASO_CUENTA = SORTEO_PASO_CUENTA;
 
 export default function Pantalla({ token }: { token: string }) {
   const [d, setD] = useState<EstadoPantalla | null>(null);
@@ -19,6 +20,8 @@ export default function Pantalla({ token }: { token: string }) {
   const [fase, setFase] = useState<Fase>('espera');
   const [cuenta, setCuenta] = useState(3);
   const [nombreGiro, setNombreGiro] = useState('');
+  const [progreso, setProgreso] = useState(0); // 0–1 durante el giro (para la tensión visual)
+  const [reveladoId, setReveladoId] = useState<number | null>(null); // sorteo cuyo ganador ya se reveló
   const mostradoId = useRef<number | null>(null);
   const animando = useRef(false);
   const sonido = useRef<Sonido | null>(null);
@@ -104,7 +107,9 @@ export default function Pantalla({ token }: { token: string }) {
   }, [tema]);
 
   // Animación de sorteo: SOLO visual. El ganador ya fue elegido y guardado por el servidor.
-  useEffect(() => {
+  // useLayoutEffect: la fase cambia ANTES de pintar, para que el nombre del nuevo ganador
+  // nunca aparezca ni un instante antes de la cuenta regresiva.
+  useLayoutEffect(() => {
     if (!d) return;
     const g = d.ganador;
     if (!g) {
@@ -117,21 +122,33 @@ export default function Pantalla({ token }: { token: string }) {
     if (mostradoId.current === g.sorteoId) return;
     mostradoId.current = g.sorteoId;
 
-    const duracion = (d.evento.tema.duracionAnimacion ?? 5) * 1000;
+    // Línea de tiempo: cuenta 3-2-1 → nombres girando (se frenan) → silencio con latidos → ganador.
+    // Se calcula desde la hora del servidor, así que si se recarga la página continúa en el mismo punto.
+    const tTotal = duracionSorteoMs(d.evento.tema.duracionAnimacion);
+    const tCuenta = PASO_CUENTA * 3;
+    const tFinGiro = tTotal - SORTEO_PAUSA_FINAL;
     const transcurrido = Date.now() + desfase.current - g.creadoMs;
-    if (transcurrido >= duracion + 1500) {
+    if (transcurrido >= tTotal + 1500) {
       // Al recargar la página: mostrar directamente al ganador
+      setReveladoId(g.sorteoId);
       setFase('ganador');
       return;
     }
     animando.current = true;
+    // Fase inicial inmediata (el primer cuadro de animación puede tardar si el navegador está ocupado)
+    const t0 = Math.max(0, transcurrido);
+    if (t0 < tCuenta) {
+      setFase('cuenta');
+      setCuenta(3 - Math.floor(t0 / PASO_CUENTA));
+    } else setFase(t0 < tFinGiro ? 'girando' : 'pausa');
     const nombres = d.nombresAnimacion.length ? d.nombresAnimacion : ['· · ·'];
     const inicio = performance.now() - Math.max(0, transcurrido);
-    const tCuenta = PASO_CUENTA * 3;
     let ultimoCambio = 0;
     let ultimaCuenta = -1;
+    let ultimoLatido = -Infinity;
     let raf = 0;
     let redobleIniciado = false;
+    let pausaIniciada = false;
     let i = Math.floor(Math.random() * nombres.length);
 
     const cuadro = (ahora: number) => {
@@ -144,24 +161,39 @@ export default function Pantalla({ token }: { token: string }) {
           setCuenta(n);
           sonido.current?.cuenta(n);
         }
-      } else if (t < Math.max(duracion, tCuenta + 1500)) {
-        const total = Math.max(duracion, tCuenta + 1500) - tCuenta;
-        const p = (t - tCuenta) / total;
+      } else if (t < tFinGiro) {
+        const p = (t - tCuenta) / (tFinGiro - tCuenta);
         if (!redobleIniciado) {
           redobleIniciado = true;
           setFase('girando');
-          sonido.current?.redoble(total / 1000);
+          // el redoble sigue sonando durante el silencio final y se corta al revelar
+          sonido.current?.redoble((tTotal - t) / 1000, p * ((tFinGiro - tCuenta) / (tTotal - tCuenta)));
         }
-        const intervalo = 45 + Math.pow(p, 2.2) * 380; // se va frenando
+        // Rápido al principio y cada vez más lento: al final pasa un nombre cada ~0.8 s
+        const intervalo = 50 + Math.pow(p, 2.4) * 760;
         if (ahora - ultimoCambio > intervalo) {
           ultimoCambio = ahora;
           i = (i + 1 + Math.floor(Math.random() * 3)) % nombres.length;
           setNombreGiro(nombres[i]);
+          setProgreso(p);
           sonido.current?.tic(p);
+        }
+      } else if (t < tTotal) {
+        if (!pausaIniciada) {
+          pausaIniciada = true;
+          setFase('pausa');
+          if (!redobleIniciado) sonido.current?.redoble((tTotal - t) / 1000, 0.9);
+          redobleIniciado = true;
+        }
+        if (ahora - ultimoLatido > 720) {
+          ultimoLatido = ahora;
+          sonido.current?.latido();
         }
       } else {
         animando.current = false;
+        setReveladoId(g.sorteoId);
         setFase('ganador');
+        sonido.current?.platillo();
         sonido.current?.fanfarria();
         lanzarConfeti();
         return;
@@ -213,7 +245,7 @@ export default function Pantalla({ token }: { token: string }) {
             <div className="h-20 w-20 animate-spin rounded-full border-8 border-white/15 border-t-oro" />
           </div>
         ) : (
-          <Escenario d={d} fase={fase} cuenta={cuenta} nombreGiro={nombreGiro} token={token} />
+          <Escenario d={d} fase={fase} cuenta={cuenta} nombreGiro={nombreGiro} progreso={progreso} reveladoId={reveladoId} token={token} />
         )}
       </div>
 
@@ -222,7 +254,7 @@ export default function Pantalla({ token }: { token: string }) {
       <div
         className={`absolute right-5 top-5 flex gap-2 transition-opacity duration-500 ${controles || !audioListo ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       >
-        {!audioListo && tema?.sonido && (
+        {!audioListo && (tema?.sonido || (tema?.musica && ev?.musica)) && (
           <button onClick={activarSonido} className="rounded-full border border-white/20 bg-black/40 px-4 py-2 text-sm font-semibold backdrop-blur hover:bg-black/60">
             🔊 Activar sonido
           </button>
@@ -249,7 +281,7 @@ function Contador({ valor, etiqueta }: { valor: number; etiqueta: string }) {
   );
 }
 
-function Escenario({ d, fase, cuenta, nombreGiro, token }: { d: EstadoPantalla; fase: Fase; cuenta: number; nombreGiro: string; token: string }) {
+function Escenario({ d, fase, cuenta, nombreGiro, progreso, reveladoId, token }: { d: EstadoPantalla; fase: Fase; cuenta: number; nombreGiro: string; progreso: number; reveladoId: number | null; token: string }) {
   const ev = d.evento;
   const t = ev.tema;
 
@@ -263,26 +295,61 @@ function Escenario({ d, fase, cuenta, nombreGiro, token }: { d: EstadoPantalla; 
       </div>
     );
 
-  if (fase === 'girando')
+  if (fase === 'girando' || fase === 'pausa') {
+    // La tensión crece con el progreso: el recuadro brilla más, se agranda y el fondo se oscurece.
+    const pausa = fase === 'pausa';
+    const p = pausa ? 1 : progreso;
+    const brillo = 0.3 + p * 0.55;
     return (
-      <div className="flex h-full flex-col items-center justify-center">
-        <p className="text-[40px] font-semibold uppercase tracking-[0.35em] text-white/80">Y el ganador es…</p>
-        <div className="relative mt-12 flex h-[260px] w-[1500px] items-center justify-center overflow-hidden rounded-[48px] border-2 border-oro/50 bg-black/30 shadow-[0_0_120px_rgba(212,175,55,0.35)] backdrop-blur">
+      <div className="relative flex h-full flex-col items-center justify-center">
+        <div
+          className="pointer-events-none absolute inset-0 transition-opacity duration-700"
+          style={{ background: 'radial-gradient(circle at center, transparent 25%, rgba(0,0,0,0.85) 75%)', opacity: pausa ? 1 : p * 0.6 }}
+        />
+        <p className={`relative text-[40px] font-semibold uppercase tracking-[0.35em] ${pausa ? 'text-oro-claro' : 'text-white/80'}`}>
+          {pausa ? 'Y el ganador es…' : p < 0.55 ? 'Buscando al ganador…' : p < 0.85 ? 'Se acerca…' : 'Y el ganador es…'}
+        </p>
+        <div
+          className="relative mt-12 flex h-[260px] w-[1500px] items-center justify-center overflow-hidden rounded-[48px] border-2 bg-black/30 backdrop-blur transition-[transform,box-shadow,border-color] duration-500"
+          style={{
+            transform: `scale(${1 + p * 0.05})`,
+            borderColor: `rgba(212,175,55,${0.4 + p * 0.6})`,
+            boxShadow: `0 0 ${120 + p * 160}px rgba(212,175,55,${brillo})`,
+          }}
+        >
           <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/50 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/50 to-transparent" />
-          <span className="font-display px-10 text-center text-[120px] font-bold leading-none text-white" style={{ filter: 'blur(0.3px)' }}>
-            {nombreGiro}
-          </span>
+          {pausa ? (
+            <span className="font-display texto-oro anim-latido text-[170px] font-bold leading-none" style={{ animationDuration: '0.72s' }}>
+              ?
+            </span>
+          ) : (
+            <span
+              key={nombreGiro}
+              className="font-display px-10 text-center text-[120px] font-bold leading-none text-white"
+              style={{ filter: p < 0.6 ? 'blur(0.6px)' : 'none', animation: p > 0.6 ? 'entrar-arriba 0.25s ease-out both' : undefined }}
+            >
+              {nombreGiro}
+            </span>
+          )}
         </div>
-        <div className="mt-14 flex gap-8">
+        <div className="relative mt-14 flex gap-8">
           {[0, 1, 2].map((i) => (
-            <CajaRegalo key={i} className="h-28 w-28 anim-latido" caja={i === 1 ? t.colorDetalle : t.colorPrimario} lazo={t.colorAcento} style={{ animationDelay: `${i * 0.25}s`, animationDuration: '0.6s' }} />
+            <CajaRegalo
+              key={i}
+              className="h-28 w-28 anim-latido"
+              caja={i === 1 ? t.colorDetalle : t.colorPrimario}
+              lazo={t.colorAcento}
+              style={{ animationDelay: `${i * 0.2}s`, animationDuration: pausa ? '0.72s' : `${0.9 - p * 0.55}s` }}
+            />
           ))}
         </div>
       </div>
     );
+  }
 
-  if (fase === 'ganador' && d.ganador)
+  // Solo se muestra el ganador cuya animación ya terminó (nunca uno recién sorteado)
+  if (fase === 'ganador' && d.ganador && reveladoId === d.ganador.sorteoId)
     return (
       <div className="relative flex h-full flex-col items-center justify-center text-center">
         <div

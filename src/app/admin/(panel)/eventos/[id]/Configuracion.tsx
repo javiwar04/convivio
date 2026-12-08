@@ -73,7 +73,26 @@ export default function Configuracion({ d, recargar }: { d: DatosEvento; recarga
     }
   }
 
+  const [confirmacion, setConfirmacion] = useState('');
+  const [eliminando, setEliminando] = useState(false);
+  const enCurso = ev.estado === 'inscripcion_abierta' || ev.estado === 'sorteo_activo';
+  const nombreCoincide = confirmacion.trim() === ev.nombre.trim();
+
+  async function eliminarReal() {
+    if (!nombreCoincide) return;
+    if (!window.confirm(`¿Eliminar definitivamente «${ev.nombre}»? Se borrarán sus participantes, ganadores y bitácora. No se puede deshacer.`)) return;
+    setEliminando(true);
+    try {
+      await api(`/api/admin/eventos/${ev.id}`, { method: 'DELETE', json: { confirmar: confirmacion } });
+      window.location.href = '/admin';
+    } catch (e) {
+      avisar((e as Error).message, 'error');
+      setEliminando(false);
+    }
+  }
+
   return (
+    <>
     <fieldset disabled={fin} className="space-y-6">
       {fin && <p className="rounded-xl bg-neutral-100 px-4 py-3 text-sm text-neutral-600">El evento finalizó: la configuración es de solo lectura.</p>}
       <div className="grid gap-6 lg:grid-cols-2">
@@ -202,7 +221,7 @@ export default function Configuracion({ d, recargar }: { d: DatosEvento; recarga
           </div>
           <div>
             <label className="etiqueta">Duración de la animación del sorteo: {t.duracionAnimacion} s</label>
-            <input type="range" min={3} max={12} step={0.5} value={t.duracionAnimacion} onChange={(e) => setTema('duracionAnimacion', Number(e.target.value))} className="w-full accent-esm-700" />
+            <input type="range" min={6} max={30} step={1} value={t.duracionAnimacion} onChange={(e) => setTema('duracionAnimacion', Number(e.target.value))} className="w-full accent-esm-700" />
           </div>
           <p className="text-xs text-neutral-500">
             En la pantalla de proyección presione una vez «Activar sonido»: los navegadores no permiten reproducir audio sin un clic.
@@ -221,6 +240,34 @@ export default function Configuracion({ d, recargar }: { d: DatosEvento; recarga
         </button>
       </div>
     </fieldset>
+
+    {!ev.es_demo && (
+      <section className="mt-8 rounded-2xl border-2 border-rojo/30 bg-white p-5">
+        <h3 className="font-semibold text-rojo">Eliminar evento</h3>
+        <p className="mt-1 text-sm text-neutral-600">
+          Borra el evento con todos sus participantes, ganadores y bitácora. No se puede deshacer: si quiere conservar el
+          historial, descargue antes el Excel o el PDF desde <b>Resumen</b>.
+        </p>
+        {enCurso ? (
+          <p className="mt-3 rounded-xl bg-neutral-100 px-4 py-3 text-sm text-neutral-600">
+            No se puede eliminar mientras las inscripciones estén abiertas o el sorteo esté en curso.
+          </p>
+        ) : (
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label className="etiqueta">
+                Para confirmar, escriba el nombre del evento: <b className="select-all">{ev.nombre}</b>
+              </label>
+              <input className="campo" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} autoComplete="off" />
+            </div>
+            <button type="button" className="btn-peligro" onClick={eliminarReal} disabled={!nombreCoincide || eliminando}>
+              {eliminando ? 'Eliminando…' : 'Eliminar evento'}
+            </button>
+          </div>
+        )}
+      </section>
+    )}
+    </>
   );
 }
 

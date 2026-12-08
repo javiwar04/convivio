@@ -17,7 +17,7 @@ export const TemaSchema = z.object({
   musica: z.boolean(),
   volumen: z.number().min(0).max(1),
   mostrarDepartamento: z.boolean(),
-  duracionAnimacion: z.number().min(3).max(12),
+  duracionAnimacion: z.number().min(3).max(30),
 });
 export type Tema = z.infer<typeof TemaSchema>;
 
@@ -37,7 +37,7 @@ export const TEMA_NAVIDAD: Tema = {
   musica: false,
   volumen: 0.7,
   mostrarDepartamento: false,
-  duracionAnimacion: 5,
+  duracionAnimacion: 14,
 };
 
 export const TEMAS_PREDEFINIDOS: Record<string, { nombre: string; tema: Partial<Tema> }> = {
@@ -55,6 +55,17 @@ export const TEMAS_PREDEFINIDOS: Record<string, { nombre: string; tema: Partial<
     tema: { colorPrimario: '#2F6B3A', colorFondo: '#0D2412', colorAcento: '#E0B84F', colorDetalle: '#3FA7A0', decoracion: 'elegante' },
   },
 };
+
+/** Tiempos de la animación del sorteo (compartidos por la pantalla y el panel). */
+export const SORTEO_PASO_CUENTA = 950; // ms por número de la cuenta regresiva 3-2-1
+export const SORTEO_PAUSA_FINAL = 2200; // ms de silencio con latidos antes de revelar
+const SORTEO_GIRO_MINIMO = 3500;
+
+/** Duración total de la animación (cuenta + giro + pausa) en ms. */
+export function duracionSorteoMs(segundos: number | undefined) {
+  const minimo = SORTEO_PASO_CUENTA * 3 + SORTEO_GIRO_MINIMO + SORTEO_PAUSA_FINAL;
+  return Math.max((segundos ?? TEMA_NAVIDAD.duracionAnimacion) * 1000, minimo);
+}
 
 export function temaCompleto(t: unknown): Tema {
   const r = TemaSchema.partial().safeParse(t ?? {});

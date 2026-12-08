@@ -24,6 +24,15 @@ async function main() {
   await c.query(sql);
   console.log('✔ Estructura aplicada');
 
+  // La animación del sorteo pasó de 5 s a 14 s (y el mínimo elegible es 6 s): los eventos que
+  // conservaban la duración anterior de 5 s pasan a la nueva. No toca eventos finalizados.
+  const { rowCount: animaciones } = await c.query(
+    `UPDATE eventos SET tema = jsonb_set(tema, '{duracionAnimacion}', '14')
+      WHERE estado <> 'finalizado' AND jsonb_typeof(tema->'duracionAnimacion') = 'number'
+        AND (tema->>'duracionAnimacion')::numeric < 6`,
+  );
+  if (animaciones) console.log(`✔ Animación del sorteo actualizada a 14 s en ${animaciones} evento(s)`);
+
   const { rows: e } = await c.query('SELECT count(*)::int AS n FROM establecimientos');
   if (e[0].n === 0) {
     for (const [i, n] of ESTABLECIMIENTOS_INICIALES.entries())

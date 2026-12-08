@@ -88,13 +88,38 @@ export const PATCH = rutaAdmin<{ id: string }>(async (req, { id }, admin) => {
   });
 });
 
-/** Solo los eventos de demostración pueden eliminarse; los reales se conservan como historial. */
-export const DELETE = rutaAdmin<{ id: string }>(async (_req, { id }, admin) => {
+/**
+ * Elimina un evento con todos sus participantes, sorteos y bitácora.
+ * Los de demostración se borran directamente. Los reales exigen escribir el nombre exacto
+ * del evento y no pueden borrarse con las inscripciones abiertas ni con el sorteo en curso.
+ * Queda una anotación en la bitácora general (sin evento) con lo que se borró.
+ */
+export const DELETE = rutaAdmin<{ id: string }>(async (req, { id }, admin) => {
   const ev = await obtenerEvento(idNum(id));
-  if (!ev.es_demo) throw new ApiError(409, 'Los eventos reales no se eliminan: se conservan como historial. Puede finalizarlo.');
+  if (!ev.es_demo) {
+    if (ev.estado === 'inscripcion_abierta' || ev.estado === 'sorteo_activo')
+      throw new ApiError(409, 'No se puede eliminar un evento con las inscripciones abiertas o el sorteo en curso. Ciérrelo o finalícelo primero.');
+    const { confirmar } = await leerJson(req, z.object({ confirmar: z.string() })).catch(() => ({ confirmar: '' }));
+    if (confirmar.trim() !== ev.nombre.trim())
+      throw new ApiError(400, 'Para eliminar el evento escriba su nombre exactamente como aparece.');
+  }
   return tx(async (c) => {
+    const bloqueado = await q1<{ id: number }>('SELECT id FROM eventos WHERE id = $1 FOR UPDATE', [ev.id], c);
+    if (!bloqueado) throw new ApiError(404, 'El evento ya no existe');
+    const n = await q1<{ participantes: number; ganadores: number }>(
+      `SELECT (SELECT count(*)::int FROM participantes WHERE evento_id = $1 AND NOT anulado) AS participantes,
+              (SELECT count(*)::int FROM sorteos WHERE evento_id = $1 AND estado <> 'ausente') AS ganadores`,
+      [ev.id],
+      c,
+    );
     await c.query('DELETE FROM eventos WHERE id = $1', [ev.id]);
-    await registrarBitacora(c, null, admin.usuario, 'evento.demo_eliminado', { eventoId: ev.id, nombre: ev.nombre });
+    await registrarBitacora(c, null, admin.usuario, ev.es_demo ? 'evento.demo_eliminado' : 'evento.eliminado', {
+      eventoId: ev.id,
+      nombre: ev.nombre,
+      fecha: ev.fecha,
+      estado: ev.estado,
+      ...n,
+    });
     return { ok: true };
   });
 });

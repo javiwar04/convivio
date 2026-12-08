@@ -8,6 +8,7 @@ import Configuracion from './Configuracion';
 import Ganadores from './Ganadores';
 import Participantes from './Participantes';
 import type { DatosEvento, Ganador } from './tipos';
+import { duracionSorteoMs } from '@/lib/tema';
 
 const PESTANAS = [
   ['sorteo', 'Sorteo'],
@@ -162,7 +163,7 @@ function Sorteo({ d, recargar, irA }: { d: DatosEvento; recargar: () => void; ir
     try {
       await api(`/api/admin/eventos/${ev.id}/sorteo`, { method: 'POST', json: { solicitudId: idAleatorio() } });
       setRevelando(true);
-      setTimeout(() => setRevelando(false), ev.tema.duracionAnimacion * 1000 + 300);
+      setTimeout(() => setRevelando(false), duracionSorteoMs(ev.tema.duracionAnimacion) + 300);
       await recargar();
     } catch (e) {
       avisar((e as Error).message, 'error');
