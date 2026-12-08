@@ -1,0 +1,138 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-playfair), Georgia, serif;
+
+  --color-esm-950: #04261e;
+  --color-esm-900: #073b2e;
+  --color-esm-800: #0a4d3c;
+  --color-esm-700: #0f6b52;
+  --color-esm-600: #138262;
+  --color-esm-100: #dcefe7;
+  --color-esm-50: #eef7f3;
+
+  --color-oro: #d4af37;
+  --color-oro-claro: #f1d98a;
+  --color-oro-oscuro: #9c7b22;
+  --color-crema: #faf7f0;
+  --color-rojo: #b3202a;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  @apply bg-crema text-neutral-900 antialiased;
+}
+
+/* Botones y controles base */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition
+    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oro disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primario {
+  @apply btn bg-esm-700 text-white shadow-sm hover:bg-esm-800;
+}
+@utility btn-oro {
+  @apply btn bg-gradient-to-b from-oro-claro to-oro text-esm-950 shadow-sm hover:brightness-105;
+}
+@utility btn-claro {
+  @apply btn border border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50;
+}
+@utility btn-peligro {
+  @apply btn border border-red-200 bg-white text-rojo hover:bg-red-50;
+}
+@utility btn-fantasma {
+  @apply btn text-neutral-700 hover:bg-neutral-100;
+}
+@utility campo {
+  @apply w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2.5 text-[15px] text-neutral-900 shadow-sm outline-none transition
+    placeholder:text-neutral-400 focus:border-esm-600 focus:ring-4 focus:ring-esm-600/15;
+}
+@utility etiqueta {
+  @apply mb-1.5 block text-sm font-semibold text-neutral-700;
+}
+@utility tarjeta {
+  @apply rounded-2xl border border-neutral-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)];
+}
+
+/* ===== Fondo festivo animado ===== */
+@keyframes flotar {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
+  10% { opacity: var(--o, 0.8); }
+  90% { opacity: var(--o, 0.8); }
+  100% { transform: translate3d(var(--dx, 20px), -110vh, 0) scale(0.6); opacity: 0; }
+}
+@keyframes caer {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); }
+  100% { transform: translate3d(var(--dx, 30px), 110vh, 0) rotate(360deg); }
+}
+@keyframes titilar {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+@keyframes respirar {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+}
+@keyframes brillo-texto {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+@keyframes entrar-arriba {
+  from { opacity: 0; transform: translateY(40px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes latido {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes balanceo {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes cuenta {
+  0% { transform: scale(2.2); opacity: 0; }
+  20% { transform: scale(1); opacity: 1; }
+  80% { transform: scale(0.9); opacity: 1; }
+  100% { transform: scale(0.5); opacity: 0; }
+}
+@keyframes rayos {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+.texto-oro {
+  background: linear-gradient(100deg, #a8862a 0%, #f1d98a 25%, #fff6d5 40%, #d4af37 55%, #f1d98a 75%, #a8862a 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: brillo-texto 6s linear infinite;
+}
+.anim-entrar {
+  animation: entrar-arriba 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.anim-latido {
+  animation: latido 2.4s ease-in-out infinite;
+}
+.anim-balanceo {
+  animation: balanceo 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+@media print {
+  .no-imprimir {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}
