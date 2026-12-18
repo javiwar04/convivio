@@ -18,14 +18,14 @@ async function subir(archivo: File, tipo: 'imagen' | 'audio') {
 export default function Configuracion({ d, recargar }: { d: DatosEvento; recargar: () => void }) {
   const ev = d.evento;
   const fin = ev.estado === 'finalizado';
-  const [g, setG] = useState({ nombre: ev.nombre, fecha: ev.fecha ?? '', ubicacion: ev.ubicacion, modo_registro: ev.modo_registro });
+  const [g, setG] = useState({ nombre: ev.nombre, fecha: ev.fecha ?? '', ubicacion: ev.ubicacion, modo_registro: 'libre' as const });
   const [t, setT] = useState<Tema>(ev.tema);
   const [media, setMedia] = useState({ logo: ev.logo_media_id, fondo: ev.fondo_media_id, musica: ev.musica_media_id });
   const [guardando, setGuardando] = useState(false);
   const [subiendo, setSubiendo] = useState<string | null>(null);
 
   useEffect(() => {
-    setG({ nombre: ev.nombre, fecha: ev.fecha ?? '', ubicacion: ev.ubicacion, modo_registro: ev.modo_registro });
+    setG({ nombre: ev.nombre, fecha: ev.fecha ?? '', ubicacion: ev.ubicacion, modo_registro: 'libre' as const });
     setT(ev.tema);
     setMedia({ logo: ev.logo_media_id, fondo: ev.fondo_media_id, musica: ev.musica_media_id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,16 +111,6 @@ export default function Configuracion({ d, recargar }: { d: DatosEvento; recarga
               <label className="etiqueta">Ubicación</label>
               <input className="campo" value={g.ubicacion} onChange={(e) => setG({ ...g, ubicacion: e.target.value })} />
             </div>
-          </div>
-          <div>
-            <label className="etiqueta">Modalidad de registro</label>
-            <select className="campo" value={g.modo_registro} onChange={(e) => setG({ ...g, modo_registro: e.target.value as 'libre' | 'validado' })}>
-              <option value="libre">Registro libre (formulario)</option>
-              <option value="validado">Registro validado (código del listado de colaboradores)</option>
-            </select>
-            {g.modo_registro === 'validado' && (
-              <p className="mt-1.5 text-xs text-neutral-500">Importe primero el listado en «Colaboradores». Quien no tenga código puede ser registrado manualmente.</p>
-            )}
           </div>
         </section>
 

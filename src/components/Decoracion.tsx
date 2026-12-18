@@ -4,7 +4,8 @@ import { useId, useMemo } from 'react';
 /** Número pseudoaleatorio determinista (evita diferencias entre servidor y navegador). */
 function rnd(i: number, s: number) {
   const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453;
-  return x - Math.floor(x);
+  // Redondeado: así el servidor y el navegador generan exactamente los mismos estilos
+  return Math.round((x - Math.floor(x)) * 1000) / 1000;
 }
 
 /**

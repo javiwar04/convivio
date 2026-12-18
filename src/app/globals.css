@@ -136,3 +136,11 @@ body {
     background: white;
   }
 }
+
+/* Barras deslizables sin barra de desplazamiento visible (pestañas en el celular) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

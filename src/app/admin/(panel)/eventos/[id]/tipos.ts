@@ -42,8 +42,10 @@ export type DatosEvento = {
     fondo_media_id: number | null;
     musica_media_id: number | null;
     pantalla_sorteo_id: number | null;
+    pantalla_actividad_id: number | null;
+    pantalla_vista: 'votacion' | 'resultados' | null;
   };
-  urls: { registro: string; pantalla: string; esLocal: boolean };
+  urls: { registro: string; votacion: string; pantalla: string; esLocal: boolean };
   resumen: Resumen;
   enPantalla: Ganador | null;
   ultimo: Ganador | null;

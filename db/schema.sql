@@ -143,3 +143,51 @@ CREATE TABLE IF NOT EXISTS intentos_registro (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS intentos_registro_ip ON intentos_registro (ip_hash, created_at);
+
+-- =====================================================================
+--  Actividades con premio y votación del público por QR
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS actividades (
+  id            SERIAL PRIMARY KEY,
+  evento_id     INT NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+  nombre        TEXT NOT NULL,
+  descripcion   TEXT NOT NULL DEFAULT '',
+  premio        TEXT NOT NULL DEFAULT '',
+  estado        TEXT NOT NULL DEFAULT 'preparacion'
+                CHECK (estado IN ('preparacion','votacion','cerrada')),
+  orden         INT NOT NULL DEFAULT 0,
+  votacion_at   TIMESTAMPTZ,                         -- cuándo se abrió la votación
+  cierre_at     TIMESTAMPTZ,                         -- cuándo se cerró
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS actividades_evento ON actividades (evento_id, orden, id);
+
+-- Participantes de cada actividad (se agregan a mano: personas, equipos, departamentos…)
+CREATE TABLE IF NOT EXISTS actividad_opciones (
+  id            SERIAL PRIMARY KEY,
+  actividad_id  INT NOT NULL REFERENCES actividades(id) ON DELETE CASCADE,
+  nombre        TEXT NOT NULL,
+  detalle       TEXT NOT NULL DEFAULT '',
+  orden         INT NOT NULL DEFAULT 0,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS actividad_opciones_actividad ON actividad_opciones (actividad_id, orden, id);
+
+-- Un voto por teléfono y actividad (se puede cambiar mientras la votación esté abierta)
+CREATE TABLE IF NOT EXISTS votos (
+  id            BIGSERIAL PRIMARY KEY,
+  actividad_id  INT NOT NULL REFERENCES actividades(id) ON DELETE CASCADE,
+  opcion_id     INT NOT NULL REFERENCES actividad_opciones(id) ON DELETE CASCADE,
+  dispositivo   TEXT NOT NULL,
+  ip_hash       TEXT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (actividad_id, dispositivo)
+);
+CREATE INDEX IF NOT EXISTS votos_opcion ON votos (opcion_id);
+
+-- Qué muestra la pantalla sobre las actividades: NULL = la rifa (comportamiento normal)
+ALTER TABLE eventos ADD COLUMN IF NOT EXISTS pantalla_actividad_id INT REFERENCES actividades(id) ON DELETE SET NULL;
+ALTER TABLE eventos ADD COLUMN IF NOT EXISTS pantalla_vista TEXT;       -- 'votacion' | 'resultados'
+ALTER TABLE eventos ADD COLUMN IF NOT EXISTS pantalla_vista_at TIMESTAMPTZ;

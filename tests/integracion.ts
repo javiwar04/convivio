@@ -292,6 +292,86 @@ async function main() {
   check(resp.status === 200 && respaldo.datos.participantes.length >= 61 && !JSON.stringify(respaldo).includes('password_hash'), 'El respaldo JSON incluye los datos y no incluye contraseñas');
 
   // ------------------------------------------------------------------
+  titulo('Actividades con votación por QR');
+  {
+    const anon = new Navegador();
+    check((await anon.req(`/api/admin/eventos/${eventoId}/actividades`)).status === 401, 'Sin sesión no se pueden ver ni crear actividades');
+    const cre = await admin.json(`/api/admin/eventos/${eventoId}/actividades`, {
+      method: 'POST',
+      json: { nombre: 'Mejor disfraz', premio: 'Cena', participantes: ['Equipo A', 'Equipo B', '  ', 'Equipo C'] },
+    });
+    check(cre.status === 200, 'Actividad creada con sus participantes');
+    const actId: number = cre.body.id;
+    const lista = async () => (await admin.json(`/api/admin/eventos/${eventoId}/actividades`)).body.actividades.find((a: { id: number }) => a.id === actId);
+    let act = await lista();
+    check(act.opciones.length === 3 && act.estado === 'preparacion', 'Se ignoran líneas vacías; nace «en preparación»');
+    const ag = await admin.json(`/api/admin/actividades/${actId}/opciones`, { method: 'POST', json: { nombres: ['Equipo D'], detalle: 'Cocina' } });
+    check(ag.status === 200, 'Se agrega un participante a mano');
+    act = await lista();
+    const [A, B, C, D] = act.opciones.map((o: { id: number }) => o.id);
+
+    const votante = () => new Navegador();
+    const votar = async (nav: Navegador, opcionId: number, actividadId = actId) => {
+      await nav.req(`/api/votar/${slug}`);
+      return nav.json(`/api/votar/${slug}`, { method: 'POST', json: { actividadId, opcionId } });
+    };
+    check((await votar(votante(), A)).status === 409, 'Antes de abrir la votación no se puede votar');
+    check((await (await votante().json(`/api/votar/${slug}`)).body.actividades.length) === 0, 'La página de votar no muestra actividades en preparación');
+
+    const ssePant = ssePantalla.estado.avisos;
+    check((await admin.json(`/api/admin/eventos/${eventoId}/pantalla`, { method: 'POST', json: { accion: 'votacion', actividadId: actId } })).status === 200, 'Mostrar votación en pantalla abre la votación');
+    const pant = (await new Navegador().json(`/api/pantalla/${tokenPantalla}`)).body;
+    check(pant.actividad?.vista === 'votacion' && pant.actividad.participantes.length === 4 && pant.actividad.posiciones.length === 0, 'La pantalla muestra la votación sin revelar posiciones');
+    const qrv = await new Navegador().req(`/api/pantalla/${tokenPantalla}/qr?tipo=votar`);
+    check(qrv.status === 200 && (qrv.headers.get('x-registro-url') ?? '').endsWith(`/v/${slug}`), 'El QR de la pantalla apunta a la página de votar');
+
+    // 30 teléfonos votando a la vez: B 15, A 10, C 5, D 0
+    const plan = [...Array(15).fill(B), ...Array(10).fill(A), ...Array(5).fill(C)];
+    const res = await Promise.all(plan.map((o) => votar(votante(), o)));
+    check(res.every((r) => r.status === 200), '30 votos simultáneos aceptados');
+    const pub = (await votante().json(`/api/votar/${slug}`)).body;
+    check(!JSON.stringify(pub).includes('"votos"'), 'La página pública nunca muestra cuántos votos lleva cada uno');
+
+    const mismo = votante();
+    await votar(mismo, D);
+    const cambio = await votar(mismo, C);
+    check(cambio.status === 200 && cambio.body.cambio === true, 'Un mismo teléfono puede cambiar su voto (no suma dos)');
+    act = await lista();
+    check(act.total_votos === 31, `Total de votos correcto (${act.total_votos})`);
+    const mio = (await mismo.json(`/api/votar/${slug}`)).body.actividades[0];
+    check(mio.miVoto === C, 'El teléfono ve por quién votó');
+    check((await votar(votante(), 999999)).status === 404, 'No se puede votar por un participante de otra actividad');
+    await dormir(400);
+    check(ssePantalla.estado.avisos > ssePant, 'La pantalla recibe los votos en tiempo real');
+
+    check((await admin.json(`/api/admin/eventos/${eventoId}/pantalla`, { method: 'POST', json: { accion: 'resultados', actividadId: actId } })).status === 200, 'Revelar resultados');
+    check((await votar(votante(), A)).status === 409, 'Al revelar resultados la votación se cierra');
+    const r = (await new Navegador().json(`/api/pantalla/${tokenPantalla}`)).body.actividad;
+    check(
+      r.vista === 'resultados' && r.posiciones[0].nombre === 'Equipo B' && r.posiciones[0].votos === 15 && r.posiciones[3].nombre === 'Equipo D',
+      'Posiciones correctas: 1.º Equipo B (15 votos) … 4.º Equipo D',
+    );
+    check(r.posiciones[1].votos === 10 && r.posiciones[2].votos === 6 && r.posiciones[0].porcentaje === 48.4, 'Votos y porcentajes correctos');
+    check((await admin.json(`/api/admin/actividades/${actId}/opciones`, { method: 'POST', json: { nombres: ['Tarde'] } })).status === 409, 'Con la votación cerrada no se cambian participantes');
+
+    // Empate en el primer lugar
+    const cre2 = await admin.json(`/api/admin/eventos/${eventoId}/actividades`, { method: 'POST', json: { nombre: 'Baile', participantes: ['X', 'Y', 'Z'] } });
+    const act2 = (await admin.json(`/api/admin/eventos/${eventoId}/actividades`)).body.actividades.find((a: { id: number }) => a.id === cre2.body.id);
+    check((await admin.json(`/api/admin/actividades/${act2.id}`, { method: 'PATCH', json: { accion: 'abrir' } })).status === 200, 'Abrir votación sin pantalla');
+    const [x, y, z] = act2.opciones.map((o: { id: number }) => o.id);
+    for (const o of [x, x, y, y, z]) await votar(votante(), o, act2.id);
+    await admin.json(`/api/admin/eventos/${eventoId}/pantalla`, { method: 'POST', json: { accion: 'resultados', actividadId: act2.id } });
+    const emp = (await new Navegador().json(`/api/pantalla/${tokenPantalla}`)).body.actividad.posiciones;
+    check(emp[0].posicion === 1 && emp[1].posicion === 1 && emp[2].posicion === 3, 'Empate: comparten el 1.er lugar y el siguiente queda 3.º');
+
+    check((await admin.json(`/api/admin/actividades/${act2.id}`, { method: 'PATCH', json: { accion: 'reiniciar' } })).status === 200, 'Reiniciar votos');
+    const tras = (await admin.json(`/api/admin/eventos/${eventoId}/actividades`)).body.actividades.find((a: { id: number }) => a.id === act2.id);
+    check(tras.total_votos === 0 && tras.estado === 'preparacion', 'Los votos se borran y la actividad vuelve a preparación');
+    check((await new Navegador().json(`/api/pantalla/${tokenPantalla}`)).body.actividad === null, 'La pantalla vuelve a la rifa');
+    check((await admin.json(`/api/admin/actividades/${act2.id}`, { method: 'DELETE' })).status === 200, 'Eliminar actividad');
+  }
+
+  // ------------------------------------------------------------------
   titulo('Finalizar evento');
   check((await admin.json(`/api/admin/eventos/${eventoId}/estado`, { method: 'POST', json: { estado: 'finalizado' } })).status === 200, 'Evento finalizado');
   check((await admin.json(`/api/admin/eventos/${eventoId}/sorteo`, { method: 'POST', json: { solicitudId: `fin-${Date.now()}` } })).status === 409, 'Después de finalizar no se puede sortear');

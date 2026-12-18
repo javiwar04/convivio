@@ -222,7 +222,7 @@ function Seleccion({ etiqueta, opciones, valor, onChange, nombre }: { etiqueta: 
 }
 
 function FormLibre({ slug, info, onListo }: { slug: string; info: Info; onListo: (r: { nombres: string; apellidos: string; ya: boolean }) => void }) {
-  const [f, setF] = useState({ nombres: '', apellidos: '', establecimientoId: '', departamentoId: '', codigo: '', sitio_web: '' });
+  const [f, setF] = useState({ nombres: '', apellidos: '', establecimientoId: '', departamentoId: '', sitio_web: '' });
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -257,12 +257,6 @@ function FormLibre({ slug, info, onListo }: { slug: string; info: Info; onListo:
       </div>
       <Seleccion nombre="est" etiqueta="Establecimiento" opciones={info.establecimientos} valor={f.establecimientoId} onChange={set('establecimientoId')} />
       <Seleccion nombre="dep" etiqueta="Departamento o área" opciones={info.departamentos} valor={f.departamentoId} onChange={set('departamentoId')} />
-      <div>
-        <label className="etiqueta" htmlFor="codigo">
-          Código de colaborador <span className="font-normal text-neutral-400">(si lo tienes)</span>
-        </label>
-        <input id="codigo" className="campo" inputMode="text" autoCapitalize="characters" value={f.codigo} onChange={(e) => set('codigo')(e.target.value)} maxLength={30} />
-      </div>
       <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" className="absolute -left-[9999px] h-0 w-0 opacity-0" value={f.sitio_web} onChange={(e) => set('sitio_web')(e.target.value)} aria-hidden />
       {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-rojo">{error}</p>}
       <button type="submit" disabled={enviando} className="btn-oro w-full py-3.5 text-base">

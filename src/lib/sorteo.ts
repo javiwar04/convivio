@@ -54,7 +54,7 @@ export async function realizarSorteo(eventoId: number, usuario: string, solicitu
       c,
     ))!;
     await c.query('UPDATE participantes SET elegible = FALSE, updated_at = now() WHERE id = $1', [ganadorId]);
-    await c.query('UPDATE eventos SET pantalla_sorteo_id = $2, updated_at = now() WHERE id = $1', [eventoId, s.id]);
+    await c.query('UPDATE eventos SET pantalla_sorteo_id = $2, pantalla_actividad_id = NULL, pantalla_vista = NULL, updated_at = now() WHERE id = $1', [eventoId, s.id]);
     await registrarBitacora(c, eventoId, usuario, 'sorteo.realizado', {
       sorteoId: s.id,
       numero,

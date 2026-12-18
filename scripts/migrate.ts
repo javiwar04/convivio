@@ -33,6 +33,9 @@ async function main() {
   );
   if (animaciones) console.log(`✔ Animación del sorteo actualizada a 14 s en ${animaciones} evento(s)`);
 
+  // El registro con código de colaborador se retiró: todos los eventos usan el formulario libre.
+  await c.query(`UPDATE eventos SET modo_registro = 'libre' WHERE modo_registro <> 'libre'`);
+
   const { rows: e } = await c.query('SELECT count(*)::int AS n FROM establecimientos');
   if (e[0].n === 0) {
     for (const [i, n] of ESTABLECIMIENTOS_INICIALES.entries())

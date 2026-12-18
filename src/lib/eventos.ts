@@ -1,5 +1,6 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
+import { listarActividades, posiciones } from './actividades';
 import { ApiError } from './api';
 import { notificar, q, q1, registrarBitacora, tx, type Db } from './db';
 import { temaCompleto } from './tema';
@@ -35,12 +36,16 @@ export type EventoFila = {
   fondo_media_id: number | null;
   musica_media_id: number | null;
   pantalla_sorteo_id: number | null;
+  pantalla_actividad_id: number | null;
+  pantalla_vista: 'votacion' | 'resultados' | null;
+  pantalla_vista_at: string | null;
   created_at: string;
   finalizado_at: string | null;
 };
 
 const COLS_EVENTO = `id, nombre, to_char(fecha, 'YYYY-MM-DD') AS fecha, ubicacion, slug, pantalla_token, estado, modo_registro,
-  es_demo, tema, logo_media_id, fondo_media_id, musica_media_id, pantalla_sorteo_id, created_at, finalizado_at`;
+  es_demo, tema, logo_media_id, fondo_media_id, musica_media_id, pantalla_sorteo_id,
+  pantalla_actividad_id, pantalla_vista, pantalla_vista_at, created_at, finalizado_at`;
 
 export async function obtenerEvento(id: number, db: Db | undefined = undefined) {
   const e = await q1<EventoFila>(`SELECT ${COLS_EVENTO} FROM eventos WHERE id = $1`, [id], db);
@@ -95,7 +100,8 @@ export async function cambiarEstado(eventoId: number, nuevo: EstadoEvento, usuar
     await c.query(
       `UPDATE eventos SET estado = $2, updated_at = now(),
          finalizado_at = CASE WHEN $2 = 'finalizado' THEN now() ELSE finalizado_at END,
-         pantalla_sorteo_id = CASE WHEN $2 = 'finalizado' THEN NULL ELSE pantalla_sorteo_id END
+         pantalla_sorteo_id = CASE WHEN $2 = 'finalizado' THEN NULL ELSE pantalla_sorteo_id END,
+         pantalla_vista = CASE WHEN $2 = 'finalizado' THEN NULL ELSE pantalla_vista END
        WHERE id = $1`,
       [eventoId, nuevo],
     );
@@ -302,6 +308,30 @@ export async function estadoPantalla(ev: EventoFila) {
         }
       : null,
     nombresAnimacion: nombres.map((n) => nombreCorto(n.nombres, n.apellidos)),
+    actividad: await actividadEnPantalla(ev),
+  };
+}
+
+/**
+ * Actividad que la pantalla muestra en lugar de la rifa. Durante la votación solo se
+ * envía el total de votos (las posiciones se mantienen en secreto hasta revelarlas).
+ */
+async function actividadEnPantalla(ev: EventoFila) {
+  if (!ev.pantalla_actividad_id || !ev.pantalla_vista) return null;
+  const a = (await listarActividades(ev.id)).find((x) => x.id === ev.pantalla_actividad_id);
+  if (!a) return null;
+  const resultados = ev.pantalla_vista === 'resultados';
+  return {
+    id: a.id,
+    vista: ev.pantalla_vista,
+    desdeMs: ev.pantalla_vista_at ? new Date(ev.pantalla_vista_at).getTime() : 0,
+    nombre: a.nombre,
+    premio: a.premio,
+    descripcion: a.descripcion,
+    abierta: a.estado === 'votacion',
+    totalVotos: a.total_votos,
+    participantes: resultados ? [] : a.opciones.map((o) => ({ nombre: o.nombre, detalle: o.detalle })),
+    posiciones: resultados ? posiciones(a.opciones).map(({ id: _, ...p }) => p) : [],
   };
 }
 export type EstadoPantalla = Awaited<ReturnType<typeof estadoPantalla>>;

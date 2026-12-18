@@ -5,6 +5,7 @@ import { api, useTiempoReal } from '@/components/cliente';
 import { CajaRegalo, FondoFestivo, Marca } from '@/components/Decoracion';
 import type { EstadoPantalla } from '@/lib/eventos';
 import { duracionSorteoMs, SORTEO_PASO_CUENTA, SORTEO_PAUSA_FINAL } from '@/lib/tema';
+import EscenaActividad from './EscenaActividad';
 import { Sonido } from './sonido';
 
 type Fase = 'espera' | 'cuenta' | 'girando' | 'pausa' | 'ganador';
@@ -245,7 +246,21 @@ export default function Pantalla({ token }: { token: string }) {
             <div className="h-20 w-20 animate-spin rounded-full border-8 border-white/15 border-t-oro" />
           </div>
         ) : (
-          <Escenario d={d} fase={fase} cuenta={cuenta} nombreGiro={nombreGiro} progreso={progreso} reveladoId={reveladoId} token={token} />
+          d.actividad && (fase === 'espera' || fase === 'ganador') ? (
+            <EscenaActividad
+              key={`${d.actividad.id}-${d.actividad.vista}-${d.actividad.desdeMs}`}
+              a={d.actividad}
+              tema={d.evento.tema}
+              logo={d.evento.logo}
+              token={token}
+              slug={d.evento.slug}
+              desfase={desfase.current}
+              sonido={sonido.current}
+              confeti={lanzarConfeti}
+            />
+          ) : (
+            <Escenario d={d} fase={fase} cuenta={cuenta} nombreGiro={nombreGiro} progreso={progreso} reveladoId={reveladoId} token={token} />
+          )
         )}
       </div>
 
@@ -262,6 +277,12 @@ export default function Pantalla({ token }: { token: string }) {
         <button onClick={pantallaCompleta} className="rounded-full border border-white/20 bg-black/40 px-4 py-2 text-sm font-semibold backdrop-blur hover:bg-black/60">
           ⛶ Pantalla completa
         </button>
+      </div>
+      {/* En un celular vertical el escenario 16:9 queda diminuto: sugerir girarlo */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-6 hidden justify-center px-6 portrait:flex">
+        <div className="rounded-2xl border border-white/15 bg-black/50 px-4 py-3 text-center text-sm text-white/85 backdrop-blur">
+          📱↻ Gira el teléfono para ver la pantalla completa
+        </div>
       </div>
       {conexion === 'reconectando' && (
         <div className="absolute bottom-4 right-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-xs text-white/80">

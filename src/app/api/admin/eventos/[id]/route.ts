@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ApiError, idNum, leerJson, rutaAdmin, urlBase } from '@/lib/api';
 import { notificar, q1, registrarBitacora, tx } from '@/lib/db';
 import { obtenerEvento, resumenEvento, sorteoActual } from '@/lib/eventos';
-import { urlRegistro } from '@/lib/qr';
+import { urlRegistro, urlVotacion } from '@/lib/qr';
 import { TemaSchema, temaCompleto } from '@/lib/tema';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +27,7 @@ export const GET = rutaAdmin<{ id: string }>(async (req, { id }) => {
     evento: { ...ev, tema: temaCompleto(ev.tema) },
     urls: {
       registro: urlRegistro(base, ev.slug),
+      votacion: urlVotacion(base, ev.slug),
       pantalla: `${base}/pantalla/${ev.pantalla_token}`,
       esLocal: /localhost|127\.0\.0\.1|\[::1\]/.test(base),
     },

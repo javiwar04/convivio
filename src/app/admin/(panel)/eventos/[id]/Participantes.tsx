@@ -74,7 +74,7 @@ export default function Participantes({ eventoId, version, finalizado }: { event
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <input className="campo lg:max-w-xs" placeholder="Buscar por nombre o código…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+        <input className="campo lg:max-w-xs" placeholder="Buscar por nombre…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
         <select className="campo lg:max-w-56" value={est} onChange={(e) => setEst(e.target.value)}>
           <option value="">Todos los establecimientos</option>
           {cats.establecimientos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
@@ -122,7 +122,6 @@ export default function Participantes({ eventoId, version, finalizado }: { event
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-neutral-900">
                       {p.nombres} {p.apellidos}
-                      {p.codigo_colaborador && <span className="ml-2 font-mono text-xs font-normal text-neutral-400">{p.codigo_colaborador}</span>}
                     </p>
                     <p className="truncate text-sm text-neutral-500">
                       {[p.establecimiento, p.departamento].filter(Boolean).join(' · ') || '—'} · {formatoHora(p.created_at)}
@@ -195,14 +194,14 @@ function FormParticipante({
   onCerrar: () => void;
   onGuardado: () => void;
 }) {
-  const [f, setF] = useState({ nombres: '', apellidos: '', establecimientoId: '', departamentoId: '', codigo: '' });
+  const [f, setF] = useState({ nombres: '', apellidos: '', establecimientoId: '', departamentoId: '' });
   const [ocupado, setOcupado] = useState(false);
   useEffect(() => {
     if (abierto)
       setF(
         p
-          ? { nombres: p.nombres, apellidos: p.apellidos, establecimientoId: String(p.establecimiento_id ?? ''), departamentoId: String(p.departamento_id ?? ''), codigo: p.codigo_colaborador ?? '' }
-          : { nombres: '', apellidos: '', establecimientoId: '', departamentoId: '', codigo: '' },
+          ? { nombres: p.nombres, apellidos: p.apellidos, establecimientoId: String(p.establecimiento_id ?? ''), departamentoId: String(p.departamento_id ?? '') }
+          : { nombres: '', apellidos: '', establecimientoId: '', departamentoId: '' },
       );
   }, [abierto, p]);
 
@@ -213,7 +212,7 @@ function FormParticipante({
       if (p) {
         await api(`/api/admin/participantes/${p.id}`, {
           method: 'PATCH',
-          json: { accion: 'editar', nombres: f.nombres, apellidos: f.apellidos, establecimientoId: Number(f.establecimientoId) || null, departamentoId: Number(f.departamentoId) || null, codigo: f.codigo || null },
+          json: { accion: 'editar', nombres: f.nombres, apellidos: f.apellidos, establecimientoId: Number(f.establecimientoId) || null, departamentoId: Number(f.departamentoId) || null, codigo: p.codigo_colaborador },
         });
         avisar('Participante actualizado');
       } else {
@@ -254,10 +253,6 @@ function FormParticipante({
             <option value="">Seleccione…</option>
             {cats.departamentos.filter((c) => c.activo || String(c.id) === f.departamentoId).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </select>
-        </div>
-        <div>
-          <label className="etiqueta">Código de colaborador <span className="font-normal text-neutral-400">(opcional)</span></label>
-          <input className="campo" value={f.codigo} onChange={(e) => setF({ ...f, codigo: e.target.value })} />
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn-fantasma" onClick={onCerrar}>Cancelar</button>

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatoHora, idAleatorio, useTiempoReal } from '@/components/cliente';
 import { Avisos, Barras, Conexion, ESTADOS_EVENTO, ESTADOS_SORTEO, Indicador, Insignia, Modal, avisar } from '@/components/ui';
+import Actividades from './Actividades';
 import Bitacora from './Bitacora';
 import Configuracion from './Configuracion';
 import Ganadores from './Ganadores';
@@ -12,6 +13,7 @@ import { duracionSorteoMs } from '@/lib/tema';
 
 const PESTANAS = [
   ['sorteo', 'Sorteo'],
+  ['actividades', 'Actividades'],
   ['resumen', 'Resumen'],
   ['participantes', 'Participantes'],
   ['ganadores', 'Ganadores'],
@@ -74,19 +76,17 @@ export default function PanelEvento({ id }: { id: number }) {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <Link href="/admin" className="text-sm text-neutral-500 hover:text-esm-700">← Eventos</Link>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="font-display text-2xl font-bold text-esm-900 sm:text-3xl">{ev.nombre}</h1>
+          <h1 className="font-display mt-1 text-[26px] font-bold leading-tight text-esm-900 sm:text-3xl">{ev.nombre}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
             <Insignia {...ESTADOS_EVENTO[ev.estado]} />
             {ev.es_demo && <Insignia texto="Demostración" clase="bg-violet-50 text-violet-700 ring-violet-200" />}
             <Conexion estado={conexion} />
           </div>
-          <p className="mt-1 text-sm text-neutral-500">
-            {[ev.fecha && new Date(ev.fecha + 'T12:00').toLocaleDateString('es-GT', { dateStyle: 'long' }), ev.ubicacion, ev.modo_registro === 'validado' ? 'Registro validado' : 'Registro libre']
-              .filter(Boolean)
-              .join(' · ')}
+          <p className="mt-1.5 text-sm text-neutral-500">
+            {[ev.fecha && new Date(ev.fecha + 'T12:00').toLocaleDateString('es-GT', { dateStyle: 'long' }), ev.ubicacion].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {ev.estado === 'configurado' && <button className="btn-primario" onClick={() => estado('inscripcion_abierta')}>Abrir inscripciones</button>}
           {ev.estado === 'inscripcion_abierta' && <button className="btn-claro" onClick={() => estado('inscripcion_cerrada')}>Cerrar inscripciones</button>}
           {ev.estado === 'inscripcion_cerrada' && <button className="btn-claro" onClick={() => estado('inscripcion_abierta')}>Reabrir inscripciones</button>}
@@ -115,26 +115,32 @@ export default function PanelEvento({ id }: { id: number }) {
         </div>
       )}
 
-      <div className="-mx-4 mt-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className="inline-flex min-w-full gap-1 border-b border-neutral-200">
+      {/* Pestañas: en el celular se deslizan de lado y quedan fijas arriba al bajar */}
+      <div className="sticky top-14 z-20 -mx-4 mt-5 border-b border-neutral-200 bg-crema/95 px-4 backdrop-blur sm:mx-0 sm:px-0">
+        <div className="no-scrollbar flex gap-1 overflow-x-auto py-2">
           {PESTANAS.map(([k, t]) => (
             <button
               key={k}
-              onClick={() => cambiarTab(k)}
-              className={`relative shrink-0 px-4 py-2.5 text-sm font-semibold transition ${tab === k ? 'text-esm-800' : 'text-neutral-500 hover:text-neutral-800'}`}
+              onClick={() => {
+                cambiarTab(k);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+                tab === k ? 'bg-esm-800 text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-200/60'
+              }`}
             >
               {t}
               {k === 'participantes' && d.resumen.duplicados > 0 && (
                 <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-800">{d.resumen.duplicados}</span>
               )}
-              {tab === k && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-esm-700" />}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-5">
         {tab === 'sorteo' && <Sorteo d={d} recargar={cargar} irA={cambiarTab} />}
+        {tab === 'actividades' && <Actividades d={d} version={version} recargar={cargar} />}
         {tab === 'resumen' && <ResumenTab d={d} />}
         {tab === 'participantes' && <Participantes eventoId={id} version={version} finalizado={fin} />}
         {tab === 'ganadores' && <Ganadores eventoId={id} version={version} finalizado={fin} />}
@@ -219,7 +225,6 @@ function Sorteo({ d, recargar, irA }: { d: DatosEvento; recargar: () => void; ir
               </div>
               <p className="font-display mt-4 text-3xl font-bold leading-tight sm:text-5xl">{actual.nombres} {actual.apellidos}</p>
               <p className="mt-2 text-lg text-oro-claro">{[actual.establecimiento, actual.departamento].filter(Boolean).join(' · ')}</p>
-              {actual.codigo_colaborador && <p className="mt-1 text-sm text-white/60">Código {actual.codigo_colaborador}</p>}
               <p className="mt-4 text-xs text-white/50">Elegido al azar entre {actual.total_elegibles} participantes elegibles · {formatoHora(actual.created_at)}</p>
             </div>
           ) : (
